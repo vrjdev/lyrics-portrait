@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyrics Portrait</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f3f1ec;
+    --panel: #fbfaf7;
+    --ink: #121212;
+    --ink-2: #4a4a47;
+    --muted: #8a8882;
+    --line: #e2dfd8;
+    --line-strong: #cfcbc2;
+    --focus: #121212;
+    --stage: #e9e6df;
+    --accent: #b8892c;
+    --accent-ink: #1a1405;
+    --danger: #b3261e;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 12px 40px -12px rgba(0,0,0,.18);
+    --radius: 14px;
+    --serif: "Fraunces", Georgia, "Times New Roman", serif;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #121211; --panel: #1a1a19; --ink: #f1efe9; --ink-2: #c6c3bb; --muted: #8d8a83;
+      --line: #2b2a28; --line-strong: #3a3936; --focus: #f1efe9; --stage: #0d0d0c; --danger: #f2b8b5;
+      --accent: #d4a646; --accent-ink: #1a1405;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 40px -12px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #121211; --panel: #1a1a19; --ink: #f1efe9; --ink-2: #c6c3bb; --muted: #8d8a83;
+    --line: #2b2a28; --line-strong: #3a3936; --focus: #f1efe9; --stage: #0d0d0c; --danger: #f2b8b5;
+    --accent: #d4a646; --accent-ink: #1a1405;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 40px -12px rgba(0,0,0,.6);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+
+  /* ---------- layout ---------- */
+  /* Desktop: the page is exactly one screen tall; only the settings panel scrolls. */
+  .app { display: grid; grid-template-columns: 400px minmax(0, 1fr); height: 100vh; height: 100dvh; overflow: hidden; }
+  .side { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; position: sticky; top: 0; }
+  .side-scroll { overflow-y: auto; padding: 26px 28px 8px; flex: 1; position: relative; }  /* contains hidden inputs/labels */
+  .side-foot { padding: 14px 28px 18px; border-top: 1px solid var(--line); background: var(--panel); display: flex; gap: 10px; align-items: center; }
+  .stage { padding: 26px; display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; height: auto; overflow: visible; }  /* stacked: the page scrolls normally */
+    .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    .side-scroll { overflow: visible; padding: 20px 16px 8px; }
+    .side-foot { position: sticky; bottom: 0; padding: 12px 16px; z-index: 5; }
+    .stage { padding: 16px; }
+    .canvas { min-height: 300px; }
+    .art, .art.mockup { max-height: 75vh; }
+  }
+
+  .brand h1 { font: 600 28px/1 var(--serif); letter-spacing: -.02em; margin: 0 0 4px; }
+  .brand h1 em { font-style: italic; font-weight: 400; }
+  .tag { color: var(--muted); margin: 0 0 18px; font-size: 13px; }
+
+  /* ---------- sections ---------- */
+  .sec { padding: 18px 0; border-top: 1px solid var(--line); }
+  .sec:first-of-type { border-top: 0; padding-top: 2px; }
+  .sec-h { margin: 0 0 12px; font: 600 11px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+  .field-label { display: block; font-weight: 500; color: var(--ink-2); font-size: 13px; margin: 14px 0 6px; }
+  .field-label:first-child { margin-top: 0; }
+  .hint { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+
+  /* ---------- dropzone ---------- */
+  .drop {
+    position: relative; display: flex; align-items: center; gap: 14px; min-height: 64px;
+    border: 1.5px dashed var(--line-strong); border-radius: var(--radius); padding: 12px 14px;
+    cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 3%, transparent); }
+  .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .thumb { width: 48px; height: 48px; border-radius: 9px; background: var(--stage) center/cover no-repeat; display: grid; place-items: center; flex: none; color: var(--muted); }
+  .drop strong { display: block; font-weight: 600; word-break: break-all; }
+  .drop span { color: var(--muted); font-size: 12px; }
+
+  /* ---------- inputs ---------- */
+  textarea { width: 100%; min-height: 140px; resize: vertical; padding: 12px 14px; line-height: 1.55; background: transparent; border: 1px solid var(--line-strong); border-radius: 12px; }
+  textarea::placeholder { color: var(--muted); }
+  .field-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; color: var(--muted); font-size: 12px; gap: 10px; }
+  .linkbtn { background: none; border: 0; padding: 0; color: var(--ink-2); text-decoration: underline; cursor: pointer; font-size: 12px; }
+  .select, .text-input { width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background-color: transparent; }
+  .select {
+    appearance: none; cursor: pointer; padding-right: 36px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+  }
+  .select option, .select optgroup { background: var(--panel); color: var(--ink); }
+  .font-sample { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--stage); font-size: 16px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* colour row: swatch + hex */
+  .color-row { display: flex; gap: 10px; align-items: center; }
+  .color-chip { position: relative; width: 44px; height: 38px; border-radius: 9px; border: 1px solid var(--line-strong); flex: none; overflow: hidden; }
+  .color-chip input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); opacity: 0; cursor: pointer; }
+  .hex { flex: 1; font-variant-numeric: tabular-nums; text-transform: lowercase; }
+  .hex[aria-invalid="true"] { border-color: var(--danger); }
+  .sw-title { color: var(--muted); font-size: 12px; margin: 12px 0 6px; }
+  .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
+  .sw { position: relative; }
+  .sw input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0; }
+  .sw span { display: block; width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(0,0,0,.14); transition: transform .12s; }
+  .sw:hover span { transform: scale(1.07); }
+  .sw input:checked + span { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
+  .sw input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 4px; }
+  .note { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+  .note:empty { display: none; }
+
+  /* ---------- sliders ---------- */
+  .ctl { margin-top: 14px; }
+  .ctl-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  .ctl-h label { font-weight: 500; color: var(--ink-2); font-size: 13px; }
+  .ctl-h output { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(var(--ink), var(--ink)) 0/var(--fill, 50%) 100% no-repeat, var(--line-strong); }
+  input[type=range]::-moz-range-track { height: 3px; border-radius: 3px; background: var(--line-strong); }
+  input[type=range]::-moz-range-progress { height: 3px; border-radius: 3px; background: var(--ink); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; margin-top: -6.5px; background: var(--panel); border: 2px solid var(--ink); cursor: grab; }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--panel); border: 2px solid var(--ink); cursor: grab; }
+
+  /* ---------- checkbox toggles ---------- */
+  .tog { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink-2); font-weight: 500; font-size: 13px; position: relative; }
+  .tog input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .tog i { width: 30px; height: 18px; border-radius: 99px; background: var(--line-strong); position: relative; transition: background .15s; flex: none; }
+  .tog i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--panel); transition: transform .15s; }
+  .tog input:checked + i { background: var(--ink); }
+  .tog input:checked + i::after { transform: translateX(12px); }
+  .tog input:focus-visible + i { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---------- canvas frame tiles ---------- */
+  .frames { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .frame-opt { position: relative; text-align: center; font-size: 11px; color: var(--ink-2); cursor: pointer; }
+  .frame-opt input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0; }
+  .frame-opt .fr { display: block; aspect-ratio: 4/5; border-radius: 3px; margin-bottom: 4px; padding: 5px; background: var(--fr); box-shadow: 0 1px 2px rgba(0,0,0,.18); transition: transform .12s; }
+  .frame-opt .fr i { display: block; width: 100%; height: 100%; background: #efece6; box-shadow: inset 0 0 0 2px #1b1b1b; }
+  .frame-opt .fr.unframed { padding: 0; background: #efece6; box-shadow: 3px 3px 0 #cfcac0, 0 1px 3px rgba(0,0,0,.2); }
+  .frame-opt .fr.unframed i { box-shadow: none; }
+  .frame-opt:hover .fr { transform: translateY(-1px); }
+  .frame-opt input:checked + .fr { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .frame-opt input:focus-visible + .fr { outline: 2px dashed var(--focus); outline-offset: 3px; }
+  .opt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .opt-row .seg { width: 100%; }
+  .opt-row .seg label { flex: 1; }
+  .opt-row .seg span { padding: 6px 4px; font-size: 12.5px; }
+
+  details { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; }
+  summary { cursor: pointer; padding: 11px 0; font-weight: 500; color: var(--ink-2); font-size: 13px; list-style: none; display: flex; justify-content: space-between; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--muted); }
+  details[open] summary::after { content: "–"; }
+  details > div { padding-bottom: 14px; }
+
+  /* ---------- buttons ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 11px; padding: 10px 16px; font-weight: 600; cursor: pointer; border: 1px solid transparent; transition: transform .1s, opacity .15s, background .15s; white-space: nowrap; text-decoration: none; font-size: 13.5px; }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--ink); color: var(--paper); flex: 1; padding: 11px 18px; font-size: 14px; }
+  .btn-accent { background: var(--accent); color: var(--accent-ink); }
+  .btn-ghost { background: transparent; border-color: var(--line-strong); color: var(--ink); }
+  .btn-ghost:hover { border-color: var(--ink-2); }
+  .btn:disabled, .btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+  .btn-wide { width: 100%; margin-top: 14px; }
+  kbd { font: 500 11px var(--sans); opacity: .6; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+
+  /* ---------- segmented (view switch) ---------- */
+  .seg { display: inline-flex; background: var(--stage); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg label { position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+  .seg span { display: block; text-align: center; padding: 6px 14px; border-radius: 8px; font-weight: 500; color: var(--ink-2); transition: background .15s, color .15s; font-size: 13px; white-space: nowrap; }
+  .seg input:checked + span { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  /* ---------- stage ---------- */
+  .stage-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .status { color: var(--muted); font-size: 12.5px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .status.err { color: var(--danger); }
+  .spacer { flex: 1; }
+  .dl-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .canvas { flex: 1; min-height: 0; border-radius: 18px; background: var(--stage); display: grid; place-items: center;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: clamp(16px, 3vw, 40px); position: relative; overflow: hidden; }
+  .canvas.checker-bg { background: repeating-conic-gradient(#d9d9d9 0% 25%, #f2f2f2 0% 50%) 0 0/20px 20px; }
+  .canvas.wall { padding: 0; background: #dad5cb; }
+  .art { max-width: 100%; max-height: 100%;  /* fits the space left in the stage */ box-shadow: var(--shadow); border-radius: 2px; transition: opacity .25s, filter .25s; display: block; }
+  .art.transparent { box-shadow: none; }
+  .art.mockup { box-shadow: none; border-radius: 0; }
+  .busy .art, .drawing .art { opacity: .35; filter: blur(1px); }
+  .art, .empty { grid-area: 1 / 1; }
+  .empty { text-align: center; max-width: 380px; color: var(--ink-2); }
+  .empty h3 { font: 400 28px/1.15 var(--serif); margin: 0 0 10px; color: var(--ink); letter-spacing: -.01em; }
+  .empty h3 em { font-style: italic; }
+  .empty p { margin: 0; color: var(--muted); }
+  .loader { position: absolute; inset: auto 0 0 0; height: 3px; overflow: hidden; opacity: 0; transition: opacity .2s; }
+  .busy .loader, .drawing .loader { opacity: 1; }
+  .loader::before { content: ""; position: absolute; inset: 0; width: 40%; background: var(--ink); animation: slide 1.1s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  .spin { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: rot .7s linear infinite; flex: none; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .loader::before, .spin { animation: none; } }
+  .meta { color: var(--muted); font-size: 12px; text-align: center; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<form class="app" id="f" novalidate>
+  <aside class="side">
+    <div class="side-scroll">
+      <div class="brand"><h1>Lyrics <em>Portrait</em></h1></div>
+      <p class="tag">A face drawn entirely with the words of a song.</p>
+
+      <section class="sec">
+        <h2 class="sec-h">Photo</h2>
+        <label class="drop" id="drop">
+          <input id="image" type="file" accept="image/*" aria-describedby="drop-hint">
+          <div class="thumb" id="thumb" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+          </div>
+          <div><strong id="drop-title">Click or drop a photo here</strong><span id="drop-hint">JPG, PNG or WebP, up to 20 MB</span></div>
+        </label>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-h">Lyrics</h2>
+        <label class="sr" for="lyrics">Lyrics</label>
+        <textarea id="lyrics" placeholder="Paste the song lyrics here…"></textarea>
+        <div class="hint">One phrase per line works best, as in the original lyrics.</div>
+        <div class="field-foot">
+          <label class="tog"><input type="checkbox" id="uppercase"><i></i>UPPERCASE</label>
+          <span><span id="wc">0 lines</span> · <button type="button" class="linkbtn" id="load-txt">Load .txt</button></span>
+          <input type="file" id="txt" accept=".txt,text/plain" hidden>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-h">Background</h2>
+        <div class="color-row">
+          <label class="color-chip" id="bg-chip" title="Background colour"><input type="color" id="bg-picker" value="#ebebeb" aria-label="Background colour"></label>
+          <input class="text-input hex" id="bg-hex" value="#ebebeb" spellcheck="false" aria-label="Background hex">
+        </div>
+        <div class="sw-title" id="bg-presets-l">Presets</div>
+        <div class="swatches" role="radiogroup" aria-labelledby="bg-presets-l" id="bg-presets"></div>
+        <div class="sw-title" id="bg-similar-l">Similar shades</div>
+        <div class="swatches" role="radiogroup" aria-labelledby="bg-similar-l" id="bg-similar"></div>
+        <div class="sw-title" id="bg-photo-l">From your photo</div>
+        <div class="swatches" role="radiogroup" aria-labelledby="bg-photo-l" id="bg-photo"></div>
+        <div class="note" id="bg-photo-note">Upload a photo to get suggestions.</div>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-h">Text colour</h2>
+        <div class="color-row">
+          <label class="color-chip" id="ink-chip" title="Text colour"><input type="color" id="ink-picker" value="#111111" aria-label="Text colour"></label>
+          <input class="text-input hex" id="ink-hex" value="#111111" spellcheck="false" aria-label="Text hex">
+        </div>
+        <div class="sw-title" id="ink-presets-l">Presets</div>
+        <div class="swatches" role="radiogroup" aria-labelledby="ink-presets-l" id="ink-presets"></div>
+        <div class="note" id="ink-note">Black on a light background gives the reference look.</div>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-h">Typography</h2>
+        <label class="field-label" for="font">Font</label>
+        <select class="select" id="font"></select>
+        <div class="font-sample" id="font-sample" aria-hidden="true">Your custom Lyrics to Use</div>
+        <div class="ctl"><div class="ctl-h"><label for="lines">Text lines across the face</label><output for="lines"></output></div>
+          <input type="range" id="lines" name="lines" min="20" max="100" step="1" value="46">
+          <div class="hint">More lines = smaller text and finer detail.</div></div>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-h">Look</h2>
+        <div class="ctl" style="margin-top:0"><div class="ctl-h"><label for="layers">Shadow density (overlapping layers)</label><output for="layers"></output></div>
+          <input type="range" id="layers" name="layers" min="1" max="8" step="1" value="5"></div>
+        <div class="ctl"><div class="ctl-h"><label for="trailing">Trailing phrases</label><output for="trailing"></output></div>
+          <input type="range" id="trailing" name="trailing" min="0" max="1" step="0.05" value="0.45"></div>
+        <div class="ctl"><div class="ctl-h"><label for="ghost">Photo ghost under text</label><output for="ghost"></output></div>
+          <input type="range" id="ghost" name="ghost" min="0" max="0.6" step="0.01" value="0.18"></div>
+        <div class="ctl"><div class="ctl-h"><label for="bleed">Ink bleed</label><output for="bleed"></output></div>
+          <input type="range" id="bleed" name="bleed" min="0" max="1" step="0.05" value="0.5"></div>
+        <div class="ctl"><div class="ctl-h"><label for="spotlight">Background spotlight</label><output for="spotlight"></output></div>
+          <input type="range" id="spotlight" name="spotlight" min="0" max="1" step="0.05" value="1"></div>
+        <button type="button" class="btn btn-ghost btn-wide" id="shuffle">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          Shuffle text layout</button>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-h">Focus</h2>
+        <label class="sr" for="focus">Focus</label>
+        <select class="select" id="focus">
+          <option value="head" selected>Head &amp; hair, down to the collar</option>
+          <option value="shoulders">Head &amp; shoulders</option>
+          <option value="face">Face only</option>
+          <option value="full">Whole photo</option>
+        </select>
+        <div class="ctl" id="extend-ctl"><div class="ctl-h"><label for="extend">Extend below the collar</label><output for="extend"></output></div>
+          <input type="range" id="extend" name="extend" min="0" max="1" step="0.05" value="0">
+          <div class="hint">0 = whole head &amp; hair down to where the shirt starts, 1 = include shoulders.</div></div>
+        <details>
+          <summary>Manual face box</summary>
+          <div>
+            <input class="text-input" id="face_box" placeholder="x, y, w, h  (fractions 0–1)" aria-label="Manual face box">
+            <div class="hint" id="detected">Leave empty to detect the face automatically.</div>
+          </div>
+        </details>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-h">Face tone</h2>
+        <label class="tog"><input type="checkbox" id="remove_bg" checked><i></i>Remove photo background (keep only the person)</label>
+        <div class="ctl"><div class="ctl-h"><label for="contrast">Contrast</label><output for="contrast"></output></div>
+          <input type="range" id="contrast" name="contrast" min="0.5" max="2.5" step="0.05" value="1.2"></div>
+        <div class="ctl"><div class="ctl-h"><label for="brightness">Brightness</label><output for="brightness"></output></div>
+          <input type="range" id="brightness" name="brightness" min="-0.5" max="0.5" step="0.02" value="0"></div>
+        <div class="ctl"><div class="ctl-h"><label for="gamma">Gamma</label><output for="gamma"></output></div>
+          <input type="range" id="gamma" name="gamma" min="0.4" max="2.5" step="0.05" value="1"></div>
+        <div class="ctl"><div class="ctl-h"><label for="detail">Facial detail boost</label><output for="detail"></output></div>
+          <input type="range" id="detail" name="detail" min="0" max="1.5" step="0.05" value="0.6"></div>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-h">Output</h2>
+        <label class="field-label" for="output">Size</label>
+        <select class="select" id="output"></select>
+        <div class="hint" id="out-meta"></div>
+        <div class="ctl"><div class="ctl-h"><label for="fill">Face size</label><output for="fill"></output></div>
+          <input type="range" id="fill" name="fill" min="0.4" max="0.95" step="0.01" value="0.72">
+          <div class="hint">The portrait is always centred.</div></div>
+
+        <label class="field-label" for="caption">Text under the portrait <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+        <input class="text-input" id="caption" maxlength="120" placeholder="e.g. a song title, names or a date" style="font-size:16px">
+        <div class="opt-row">
+          <div><label class="field-label" for="caption-font" style="margin-top:0">Font</label>
+            <select class="select" id="caption-font"></select></div>
+          <div><span class="field-label" style="margin-top:0">Weight</span>
+            <label class="tog" style="height:40px"><input type="checkbox" id="caption-bold"><i></i>Bold</label></div>
+        </div>
+        <div class="ctl"><div class="ctl-h"><label for="caption_size">Text size</label><output for="caption_size"></output></div>
+          <input type="range" id="caption_size" name="caption_size" min="0.5" max="2.5" step="0.05" value="1"></div>
+        <div class="hint">Centred at the bottom, under the portrait, in the text colour.</div>
+        <button type="button" class="btn btn-accent btn-wide" id="dl-full" disabled>Download full resolution PNG</button>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-h">Canvas print</h2>
+        <span class="field-label" id="frame-l" style="margin-top:0">Frame</span>
+        <div class="frames" role="radiogroup" aria-labelledby="frame-l" id="frames"></div>
+        <label class="field-label" for="wrap">Edges</label>
+        <select class="select" id="wrap">
+          <option value="gallery" selected>Gallery wrap</option>
+          <option value="mirror">Mirror wrap</option>
+          <option value="white">White edges</option>
+          <option value="black">Black edges</option>
+        </select>
+        <div class="hint">Gallery: the artwork continues around the sides. Mirror: the outer strip is mirrored onto the sides. Or plain white/black sides.</div>
+        <div class="opt-row">
+          <div><span class="field-label" style="margin-top:0" id="depth-l">Depth</span>
+            <div class="seg" role="radiogroup" aria-labelledby="depth-l">
+              <label><input type="radio" name="depth" value="0.75" checked><span>0.75″</span></label>
+              <label><input type="radio" name="depth" value="1.5"><span>1.5″</span></label>
+            </div></div>
+          <div><span class="field-label" style="margin-top:0" id="finish-l">Finish</span>
+            <div class="seg" role="radiogroup" aria-labelledby="finish-l">
+              <label><input type="radio" name="finish" value="matte" checked><span>Matte</span></label>
+              <label><input type="radio" name="finish" value="satin"><span>Satin</span></label>
+            </div></div>
+        </div>
+        <span class="field-label" id="scene-l">Preview on</span>
+        <div class="seg" role="radiogroup" aria-labelledby="scene-l" style="width:100%">
+          <label style="flex:1"><input type="radio" name="scene" value="bedroom" checked><span>Bedroom</span></label>
+          <label style="flex:1"><input type="radio" name="scene" value="wall"><span>Plain wall</span></label>
+        </div>
+        <div class="hint">Pick a canvas size under Output. The print file includes the wrapped edges (depth + ¼″ each side) at 150 DPI.</div>
+
+      </section>
+    </div>
+
+    <div class="side-foot">
+      <button class="btn btn-primary" id="go" type="submit" disabled>Create portrait <kbd>⌘↵</kbd></button>
+      <label class="tog" title="Re-render automatically when you change a setting"><input type="checkbox" id="live" checked><i></i>Live</label>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div class="stage-bar">
+      <div class="seg" role="radiogroup" aria-label="View">
+        <label><input type="radio" name="view" value="art" checked><span>Lyric art</span></label>
+        <label><input type="radio" name="view" value="canvas"><span>On canvas</span></label>
+        <label><input type="radio" name="view" value="photo"><span>Original</span></label>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+      <div class="spacer"></div>
+      <div class="dl-group">
+        <button type="button" class="btn btn-ghost" id="dl-canvas" disabled>Canvas mockup</button>
+        <button type="button" class="btn btn-accent" id="dl-full-top" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+          Full resolution</button>
+      </div>
+    </div>
+    <div class="canvas" id="canvas">
+      <div class="empty" id="empty">
+        <h3>Your song, <em>as a face.</em></h3>
+        <p>Add a photo and paste the lyrics. Layers of lyrics stack up in the shadows, the light stays paper, and whole lines trail off the edges.</p>
+      </div>
+      <img class="art" id="art" alt="" hidden>
+      <div class="loader" aria-hidden="true"></div>
+    </div>
+    <div class="meta" id="meta"></div>
+  </main>
+</form>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const f = $('f'), go = $('go'), statusEl = $('status'), art = $('art'), canvas = $('canvas');
+
+/* ================= colour helpers ================= */
+const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+function normHex(v) {
+  const m = HEX.exec(v.trim()); if (!m) return null;
+  let h = m[1].toLowerCase(); if (h.length === 3) h = [...h].map(c => c + c).join('');
+  return '#' + h;
+}
+const toRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const toHex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const luma = (hex) => { const [r, g, b] = toRgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function hslToHex(h, s, l) {
+  h = ((h % 1) + 1) % 1; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+  const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = (t) => { t = ((t % 1) + 1) % 1; return t < 1/6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2/3 ? p + (q - p) * (2/3 - t) * 6 : p; };
+  return toHex(f(h + 1/3) * 255, f(h) * 255, f(h - 1/3) * 255);
+}
+
+/* ================= background & text colour ================= */
+const BG_PRESETS = ['#ebebeb', '#ffffff', '#f4f1ea', '#efe9dc', '#e6e2d8', '#dcdcdc', '#f2efe9', '#e9eef0', '#f3ece4', '#1a1a1a', '#0b0b0b', '#1c2230'];
+const INK_PRESETS = ['#111111', '#000000', '#2b2b2b', '#3a2f28', '#1d2a3a', '#5b1f1f', '#f4f4f0', '#ffffff'];
+let bg = '#ebebeb', ink = '#111111', photoPalette = [];
+
+function swatches(el, colours, group, current, onPick) {
+  el.replaceChildren(...colours.map((hex) => {
+    const lab = document.createElement('label'); lab.className = 'sw'; lab.title = hex;
+    const inp = Object.assign(document.createElement('input'), { type: 'radio', name: group, value: hex, checked: hex === current });
+    inp.setAttribute('aria-label', hex);
+    const dot = document.createElement('span'); dot.style.background = hex;
+    inp.addEventListener('change', () => onPick(hex));
+    lab.append(inp, dot);
+    return lab;
+  }));
+}
+function similarShades(hex) {  // lighter, darker, warmer, cooler takes on the current paper
+  const [h, s, l] = rgbToHsl(...toRgb(hex));
+  const dir = l > .5 ? -1 : 1;
+  return [
+    hslToHex(h, s, l + dir * 0.04), hslToHex(h, s, l + dir * 0.09),
+    hslToHex(0.09, Math.max(s, 0.18), l + dir * 0.02), hslToHex(0.58, Math.max(s, 0.12), l + dir * 0.02),
+    hslToHex(h, s * 0.4, l - dir * 0.03),
+  ].filter((c, i, a) => c !== hex && a.indexOf(c) === i);
+}
+function setBg(hex, render = true) {
+  const wasDark = luma(bg) < .5; bg = hex;
+  // keep the portrait visible: flip the text colour when the paper crosses light/dark
+  if ((luma(bg) < .5) !== wasDark && Math.abs(luma(bg) - luma(ink)) < .35) setInk(luma(bg) < .5 ? '#f4f4f0' : '#111111', false);
+  syncColours(); if (render) schedule();
+}
+function setInk(hex, render = true) { ink = hex; syncColours(); if (render) schedule(); }
+function syncColours() {
+  $('bg-hex').value = bg; $('bg-picker').value = bg; $('bg-chip').style.background = bg; $('bg-hex').removeAttribute('aria-invalid');
+  $('ink-hex').value = ink; $('ink-picker').value = ink; $('ink-chip').style.background = ink; $('ink-hex').removeAttribute('aria-invalid');
+  swatches($('bg-presets'), BG_PRESETS, 'bgp', bg, setBg);
+  swatches($('bg-similar'), similarShades(bg), 'bgs', bg, setBg);
+  swatches($('bg-photo'), photoPalette, 'bgf', bg, setBg);
+  swatches($('ink-presets'), INK_PRESETS, 'inkp', ink, setInk);
+  $('bg-photo-note').textContent = photoPalette.length ? '' : 'Upload a photo to get suggestions.';
+  $('ink-note').textContent = Math.abs(luma(bg) - luma(ink)) < .35
+    ? 'Text and background are close in shade, so the face will be faint.'
+    : 'Black on a light background gives the reference look.';
+}
+for (const [hexEl, pick, set] of [[$('bg-hex'), $('bg-picker'), setBg], [$('ink-hex'), $('ink-picker'), setInk]]) {
+  hexEl.addEventListener('change', () => { const v = normHex(hexEl.value); if (v) set(v); else hexEl.setAttribute('aria-invalid', 'true'); });
+  pick.addEventListener('change', () => set(pick.value));
+}
+/** Paper tints from the photo's dominant colours (light enough for dark text). */
+function paletteFromPhoto(url) {
+  const im = new Image();
+  im.onload = () => {
+    const c = document.createElement('canvas'); c.width = c.height = 48;
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0, 48, 48);
+    const data = g.getImageData(0, 0, 48, 48).data, buckets = new Map();
+    for (let i = 0; i < data.length; i += 4) {
+      const key = (data[i] >> 4) << 8 | (data[i + 1] >> 4) << 4 | (data[i + 2] >> 4);
+      const b = buckets.get(key) || [0, 0, 0, 0];
+      b[0] += data[i]; b[1] += data[i + 1]; b[2] += data[i + 2]; b[3]++;
+      buckets.set(key, b);
+    }
+    const picks = [];
+    for (const [, b] of [...buckets].sort((a, z) => z[1][3] - a[1][3])) {
+      const rgb = [b[0] / b[3], b[1] / b[3], b[2] / b[3]];
+      if (picks.every(p => Math.hypot(p[0] - rgb[0], p[1] - rgb[1], p[2] - rgb[2]) > 60)) picks.push(rgb);
+      if (picks.length === 5) break;
+    }
+    photoPalette = picks.map(([r, g2, b]) => { const [h, s] = rgbToHsl(r, g2, b); return hslToHex(h, Math.min(s, 0.35), 0.9); });
+    syncColours();
+  };
+  im.src = url;
+}
+
+/* ================= sliders ================= */
+for (const r of f.querySelectorAll('input[type=range]')) {
+  const out = f.querySelector(`output[for="${r.id}"]`);
+  const show = () => {
+    r.style.setProperty('--fill', ((r.value - r.min) / (r.max - r.min) * 100) + '%');
+    if (out) out.textContent = Number.isInteger(+r.step) ? r.value : (+r.value).toFixed(2).replace(/0$/, '').replace(/\.0$/, '');
+  };
+  r.addEventListener('input', show); show();
+  r.addEventListener('change', () => schedule());
+}
+
+/* ================= fonts & outputs ================= */
+let OUTPUTS = {};
+async function loadLists() {
+  try {
+    const [fr, or] = await Promise.all([fetch('/api/fonts').then(r => r.json()), fetch('/api/outputs').then(r => r.json())]);
+    const fontGroups = {};
+    for (const x of fr.fonts) (fontGroups[x.group] ||= []).push(x);
+    $('font').replaceChildren(...Object.entries(fontGroups).map(([g, list]) => {
+      const og = document.createElement('optgroup'); og.label = g;
+      og.append(...list.map(x => new Option(x.label, x.id, false, x.id === fr.default)));
+      return og;
+    }));
+    $('caption-font').replaceChildren(...[...$('font').children].map(og => og.cloneNode(true)));
+    $('caption-font').value = fr.default;
+    const outGroups = {};
+    for (const o of or.outputs) { OUTPUTS[o.id] = o; (outGroups[o.group] ||= []).push(o); }
+    $('output').replaceChildren(...Object.entries(outGroups).map(([g, list]) => {
+      const og = document.createElement('optgroup'); og.label = g;
+      og.append(...list.map(x => new Option(x.label, x.id, false, x.id === or.default)));
+      return og;
+    }));
+  } catch { setStatus('Could not load fonts/sizes from the server.', true); }
+  syncFont(); syncOutput();
+}
+function syncFont() {
+  const opt = $('font').selectedOptions[0];
+  $('font-sample').style.fontFamily = opt ? `"${opt.text}", var(--sans)` : '';
+  const cap = $('caption-font').selectedOptions[0];  // preview the caption in its own font
+  $('caption').style.fontFamily = cap ? `"${cap.text}", var(--sans)` : '';
+  $('caption').style.fontWeight = $('caption-bold').checked ? '700' : '400';
+}
+function syncOutput() {
+  const o = OUTPUTS[$('output').value];
+  if (!o) return;
+  $('out-meta').textContent = o.inches
+    ? `Canvas front ${o.inches[0]} × ${o.inches[1]} in · print file at up to 150 DPI with wrapped edges`
+    : o.size ? `${o.size[0]} × ${o.size[1]} px · preview renders smaller for speed`
+    : 'Same shape as your photo (3840 px long side)';
+  $('dl-full').textContent = o.inches ? 'Download print file (with wrapped edges)' : 'Download full resolution PNG';
+}
+$('font').addEventListener('change', () => { syncFont(); schedule(); });
+$('output').addEventListener('change', () => {
+  syncOutput();
+  if (OUTPUTS[$('output').value]?.inches && hasResult) setView('canvas');
+  schedule(true);
+});
+
+/* ================= canvas print ================= */
+const FRAMES = [
+  { id: 'unframed', label: 'Unframed' },
+  { id: 'black', label: 'Black', face: ['#343434', '#121212'], side: '#0b0b0b' },
+  { id: 'white', label: 'White', face: ['#fdfcf9', '#e0ddd5'], side: '#cfcac1' },
+  { id: 'walnut', label: 'Walnut', face: ['#7a553c', '#4a3020'], side: '#36241a', grain: 'rgba(25,12,5,.28)' },
+  { id: 'birch', label: 'Birch', face: ['#efe0c2', '#cdb289'], side: '#b99d72', grain: 'rgba(120,90,50,.16)' },
+  { id: 'gold', label: 'Gold', face: ['#f4de97', '#a98530'], side: '#7e6020', metal: true },
+];
+const EDGE_LABEL = { gallery: 'gallery wrap', mirror: 'mirror wrap', white: 'white edges', black: 'black edges' };
+let frame = 'unframed', scene = 'bedroom';
+const radio = (name) => document.querySelector(`input[name=${name}]:checked`).value;
+
+$('frames').replaceChildren(...FRAMES.map((f) => {
+  const lab = document.createElement('label'); lab.className = 'frame-opt';
+  const inp = Object.assign(document.createElement('input'), { type: 'radio', name: 'frame', value: f.id, checked: f.id === frame });
+  inp.setAttribute('aria-label', f.label + (f.face ? ' floater frame' : ''));
+  const tile = document.createElement('span'); tile.className = 'fr' + (f.face ? '' : ' unframed');
+  if (f.face) tile.style.setProperty('--fr', f.metal
+    ? `linear-gradient(135deg, ${f.face[0]}, #fff3c4 45%, ${f.face[1]})` : `linear-gradient(135deg, ${f.face[0]}, ${f.face[1]})`);
+  tile.append(document.createElement('i'));
+  inp.addEventListener('change', () => { frame = f.id; if (hasResult) setView('canvas'); });
+  lab.append(inp, tile, f.label);
+  return lab;
+}));
+for (const el of [$('wrap'), ...document.querySelectorAll('input[name=depth], input[name=finish], input[name=scene]')])
+  el.addEventListener('change', () => { scene = radio('scene'); if (hasResult) setView('canvas'); });
+
+/** Physical size: the chosen canvas, or a typical 36 in canvas of the same shape for screen sizes. */
+function canvasInches(aspect) {
+  const o = OUTPUTS[$('output').value];
+  if (o?.inches) return o.inches;
+  return aspect >= 1 ? [36, +(36 / aspect).toFixed(1)] : [+(36 * aspect).toFixed(1), 36];
+}
+
+/** The stretched canvas (and floater frame), transparent around it, plus its scale in px per inch. */
+function canvasPiece(img) {
+  const depth = +radio('depth'), wrap = $('wrap').value, finish = radio('finish');
+  const fr = FRAMES.find(f => f.id === frame);
+  const sc = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * sc), h = Math.round(img.naturalHeight * sc);
+  const [wIn, hIn] = canvasInches(w / h), ppi = w / wIn;
+
+  // front face: the art with a fine canvas weave (and a soft sheen for satin)
+  const face = document.createElement('canvas'); face.width = w; face.height = h;
+  const fc = face.getContext('2d'); fc.drawImage(img, 0, 0, w, h);
+  const id = fc.getImageData(0, 0, w, h), d = id.data;
+  let seed = 99; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const k = (y * w + x) * 4, cell = ((x >> 2) + (y >> 2)) & 1;
+      const t = 1 + 0.03 * ((cell ? Math.sin(Math.PI * (y & 3) / 4) : Math.sin(Math.PI * (x & 3) / 4)) * 1.4 - .7 + (rnd() * 2 - 1) * .4);
+      let sh = 0;
+      if (finish === 'satin') { const u = x / w - 0.3 - 0.3 * y / h; sh = 16 * Math.exp(-u * u / 0.02); }
+      d[k] = d[k] * t + sh; d[k + 1] = d[k + 1] * t + sh; d[k + 2] = d[k + 2] * t + sh;
+    }
+  }
+  fc.putImageData(id, 0, 0);
+
+  // right-hand edge of the stretched canvas, seen in slight perspective
+  const e = Math.max(3, Math.round(depth * ppi * 0.55));
+  const edgeStrip = document.createElement('canvas'); edgeStrip.width = e; edgeStrip.height = h;
+  const ec = edgeStrip.getContext('2d');
+  if (wrap === 'white' || wrap === 'black') { ec.fillStyle = wrap === 'white' ? '#f6f4ef' : '#151515'; ec.fillRect(0, 0, e, h); }
+  else {
+    if (wrap === 'mirror') { ec.translate(e, 0); ec.scale(-1, 1); }
+    ec.drawImage(face, w - e, 0, e, h, 0, 0, e, h);
+  }
+  const drawSide = (g, x0, y0, strip, sw, sh2, tint) => {  // trapezoid: the far side recedes
+    for (let u = 0; u < sw; u++) {
+      const inset = u * 0.18;
+      g.drawImage(strip, Math.min(u, strip.width - 1), 0, 1, strip.height, x0 + u, y0 + inset, 1.5, sh2 - 2 * inset);
+    }
+    g.fillStyle = tint; g.beginPath();
+    g.moveTo(x0, y0); g.lineTo(x0 + sw, y0 + sw * .18); g.lineTo(x0 + sw, y0 + sh2 - sw * .18); g.lineTo(x0, y0 + sh2); g.closePath(); g.fill();
+  };
+
+  let pc, front;
+  if (!fr.face) {  // ----- unframed: canvas with its wrapped edge
+    pc = document.createElement('canvas'); pc.width = w + e + 2; pc.height = h + 2;
+    const g = pc.getContext('2d');
+    g.drawImage(face, 0, 0);
+    drawSide(g, w, 0, edgeStrip, e, h, 'rgba(0,0,0,.26)');
+    front = { x: 0, y: 0, w, h };
+  } else {         // ----- floater frame: canvas floats inside with a shadow gap
+    const gap = Math.round(0.375 * ppi), fw = Math.max(4, Math.round(0.85 * ppi)), fe = Math.max(4, Math.round((depth + 0.5) * ppi * 0.5));
+    const ow = w + 2 * (gap + fw), oh = h + 2 * (gap + fw);
+    pc = document.createElement('canvas'); pc.width = ow + fe + 2; pc.height = oh + 2;
+    const g = pc.getContext('2d');
+    const faceGrad = (x0, y0, x1, y1) => {
+      const gr = g.createLinearGradient(x0, y0, x1, y1);
+      if (fr.metal) { gr.addColorStop(0, fr.face[0]); gr.addColorStop(.45, '#fff1bd'); gr.addColorStop(.55, fr.face[0]); gr.addColorStop(1, fr.face[1]); }
+      else { gr.addColorStop(0, fr.face[0]); gr.addColorStop(1, fr.face[1]); }
+      return gr;
+    };
+    const sides = [  // four mitred mouldings, lit from the top-left
+      [[0, 0], [ow, 0], [ow - fw, fw], [fw, fw], 1.0],
+      [[ow, 0], [ow, oh], [ow - fw, oh - fw], [ow - fw, fw], 0.78],
+      [[0, oh], [ow, oh], [ow - fw, oh - fw], [fw, oh - fw], 0.68],
+      [[0, 0], [0, oh], [fw, oh - fw], [fw, fw], 0.9],
+    ];
+    for (const [a, b, c, dd, light] of sides) {
+      g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.lineTo(...dd); g.closePath();
+      g.fillStyle = faceGrad(a[0], a[1], c[0], c[1]); g.fill();
+      g.fillStyle = `rgba(0,0,0,${(1 - light) * 0.55})`; g.fill();
+      if (fr.grain) {
+        g.save(); g.clip(); g.strokeStyle = fr.grain; g.lineWidth = 1;
+        for (let i = 0; i < 14; i++) {
+          const t = (i + .5) / 14; g.beginPath();
+          if (a[1] === b[1]) { const yy = a[1] + (dd[1] - a[1]) * t; g.moveTo(0, yy); g.bezierCurveTo(ow * .3, yy + 1.5, ow * .6, yy - 1.5, ow, yy + .5); }
+          else { const xx = a[0] + (dd[0] - a[0]) * t; g.moveTo(xx, 0); g.bezierCurveTo(xx + 1.5, oh * .3, xx - 1.5, oh * .6, xx + .5, oh); }
+          g.stroke();
+        }
+        g.restore();
+      }
+    }
+    // shadow gap: dark recess between frame and canvas
+    const gx = fw, gy = fw, gw = ow - 2 * fw, gh = oh - 2 * fw;
+    const gapGrad = g.createLinearGradient(gx, gy, gx + gw, gy + gh);
+    gapGrad.addColorStop(0, '#0f0f0f'); gapGrad.addColorStop(1, '#262626');
+    g.fillStyle = gapGrad; g.fillRect(gx, gy, gw, gh);
+    g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = gap * .8; g.shadowOffsetX = gap * .25; g.shadowOffsetY = gap * .3;
+    g.drawImage(face, fw + gap, fw + gap); g.restore();
+    // the frame's own outer side
+    const side = document.createElement('canvas'); side.width = 1; side.height = 1;
+    side.getContext('2d').fillStyle = fr.side; side.getContext('2d').fillRect(0, 0, 1, 1);
+    drawSide(g, ow, 0, side, fe, oh, 'rgba(0,0,0,.18)');
+    front = { x: fw + gap, y: fw + gap, w, h };
+  }
+  const desc = `${wIn} × ${hIn}″ canvas · ${fr.face ? fr.label + ' floater frame' : 'unframed'} · ${EDGE_LABEL[wrap]}, ${depth}″ deep · ${finish}`;
+  return { canvas: pc, front, ppi, depth, desc };
+}
+
+function drawCanvasMockup(img) {
+  const piece = canvasPiece(img);
+  return scene === 'bedroom' ? bedroomScene(piece) : plainWallScene(piece);
+}
+
+function plainWallScene({ canvas: pc, ppi, depth, desc }) {
+  const pad = Math.round(Math.max(pc.width, pc.height) * 0.16);
+  const cv = document.createElement('canvas'); cv.width = pc.width + 2 * pad; cv.height = pc.height + 2 * pad;
+  const g = cv.getContext('2d');
+  const wall = g.createRadialGradient(cv.width * .45, cv.height * .3, 10, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * .75);
+  wall.addColorStop(0, '#ebe7e0'); wall.addColorStop(.6, '#dad5cb'); wall.addColorStop(1, '#dad5cb');
+  g.fillStyle = wall; g.fillRect(0, 0, cv.width, cv.height);
+  g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = depth * ppi * .9; g.shadowOffsetX = depth * ppi * .35; g.shadowOffsetY = depth * ppi * .45;
+  g.drawImage(pc, pad, pad); g.restore();
+  g.fillStyle = 'rgba(60,55,48,.6)'; g.font = `500 ${Math.max(12, Math.round(cv.width * .014))}px Inter, system-ui, sans-serif`;
+  g.textAlign = 'center'; g.fillText(desc, cv.width / 2, cv.height - pad * .35);
+  return cv;
+}
+
+/** The canvas above a queen bed (60 in wide), drawn to real-world scale. */
+function bedroomScene({ canvas: pc, front, ppi, depth, desc }) {
+  const W = 1800, H = 1260, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const s = W * 0.34 / 60;                 // px per inch in the room
+  const yf = H * 0.9, cx = W / 2;          // floor line, centre of the bed
+  const yIn = (inches) => yf - inches * s; // height above the floor -> y
+  const rr = (x, y, w, h, r, fill) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+
+  const wall = g.createLinearGradient(0, 0, W, 0);
+  wall.addColorStop(0, '#e6dfd4'); wall.addColorStop(.5, '#ece6dc'); wall.addColorStop(1, '#ddd5c8');
+  g.fillStyle = wall; g.fillRect(0, 0, W, yf);
+  const lampX = [cx - 30 * s - 4 * s - 11 * s, cx + 30 * s + 4 * s + 11 * s];
+  for (const lx of lampX) {
+    const glow = g.createRadialGradient(lx, yIn(36), 5, lx, yIn(36), 34 * s);
+    glow.addColorStop(0, 'rgba(255,214,150,.38)'); glow.addColorStop(1, 'rgba(255,214,150,0)');
+    g.fillStyle = glow; g.fillRect(lx - 40 * s, yIn(76), 80 * s, 80 * s);
+  }
+  const floor = g.createLinearGradient(0, yf, 0, H);
+  floor.addColorStop(0, '#a98763'); floor.addColorStop(1, '#8c6b4b');
+  g.fillStyle = floor; g.fillRect(0, yf, W, H - yf);
+  g.strokeStyle = 'rgba(60,40,20,.18)'; g.lineWidth = 1;
+  for (let y = yf + 9; y < H; y += 14) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.fillStyle = '#f3efe8'; g.fillRect(0, yIn(4), W, 4 * s);
+
+  // the canvas, to scale, centred about 10 in above the headboard
+  const k = s / ppi;
+  const headTop = yIn(50);
+  const px = cx - (front.x + front.w / 2) * k, py = headTop - 10 * s - pc.height * k;
+  g.save(); g.shadowColor = 'rgba(40,30,20,.3)'; g.shadowBlur = depth * s * 1.2; g.shadowOffsetX = depth * s * .45; g.shadowOffsetY = depth * s * .6;
+  g.drawImage(pc, px, py, pc.width * k, pc.height * k); g.restore();
+
+  for (const lx of lampX) {  // nightstands + lamps
+    const nw = 22 * s, nx = lx - nw / 2;
+    rr(nx, yIn(24), nw, 24 * s - 2, 3, '#a5835f');
+    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(nx + 4, yIn(15), nw - 8, 1.5);
+    rr(lx - 2, yIn(19.5), 4, 3, 2, '#5e4630');
+    rr(lx - 3 * s, yIn(35), 6 * s, 11 * s, 6, '#d9cfc1');
+    g.fillStyle = '#efe6d6'; g.beginPath();
+    g.moveTo(lx - 4.5 * s, yIn(46)); g.lineTo(lx + 4.5 * s, yIn(46)); g.lineTo(lx + 7.5 * s, yIn(35)); g.lineTo(lx - 7.5 * s, yIn(35)); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,220,160,.35)'; g.fill();
+  }
+  const hw = 64 * s, hx0 = cx - hw / 2;  // upholstered, channel-tufted headboard
+  rr(hx0, headTop, hw, 50 * s - 12 * s, [14, 14, 0, 0], '#cbc1b2');
+  g.strokeStyle = 'rgba(80,65,50,.16)'; g.lineWidth = 2;
+  for (let x = hx0 + 8 * s; x < hx0 + hw - 4 * s; x += 8 * s) { g.beginPath(); g.moveTo(x, headTop + 6); g.lineTo(x, yIn(26)); g.stroke(); }
+  const bw = 60 * s, bx = cx - bw / 2;   // pillows, duvet, throw, legs
+  rr(bx + 3 * s, yIn(39), 26 * s, 15 * s, 18, '#f8f6f1');
+  rr(cx + 1 * s, yIn(39), 26 * s, 15 * s, 18, '#f8f6f1');
+  rr(cx - 9 * s, yIn(33), 18 * s, 11 * s, 14, '#c9a98a');
+  const duvet = g.createLinearGradient(0, yIn(27), 0, yIn(8));
+  duvet.addColorStop(0, '#f6f3ee'); duvet.addColorStop(1, '#e4ded4');
+  rr(bx - 2 * s, yIn(27), bw + 4 * s, 19 * s, 10, duvet);
+  rr(bx - 2.5 * s, yIn(21), bw + 5 * s, 7 * s, 4, '#8f9c8e');
+  rr(bx + 1 * s, yIn(8), 2.5 * s, 8 * s - 2, 2, '#6e5038');
+  rr(bx + bw - 3.5 * s, yIn(8), 2.5 * s, 8 * s - 2, 2, '#6e5038');
+
+  g.fillStyle = 'rgba(60,55,48,.62)'; g.font = '500 20px Inter, system-ui, sans-serif'; g.textAlign = 'left';
+  g.fillText(`${desc} · above a queen bed, to scale`, 28, H - 22);
+  return cv;
+}
+
+/* ================= photo & lyrics ================= */
+let photoFile = null, photoUrl = null;
+const drop = $('drop');
+function setPhoto(file) {
+  if (!file || !file.type.startsWith('image/')) { setStatus('That file is not an image.', true); return; }
+  photoFile = file;
+  if (photoUrl) URL.revokeObjectURL(photoUrl);
+  photoUrl = URL.createObjectURL(file);
+  $('thumb').style.backgroundImage = `url("${photoUrl}")`; $('thumb').replaceChildren();
+  $('drop-title').textContent = file.name;
+  $('drop-hint').textContent = `${(file.size / 1048576).toFixed(1)} MB · click to replace`;
+  $('face_box').value = '';
+  paletteFromPhoto(photoUrl);
+  updateReady(); schedule(true);
+}
+$('image').addEventListener('change', (e) => setPhoto(e.target.files[0]));
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+drop.addEventListener('drop', (e) => { e.preventDefault(); setPhoto(e.dataTransfer.files[0]); });
+
+const lyrics = $('lyrics');
+function countLines() {
+  const n = lyrics.value.split('\n').filter(l => l.trim()).length;
+  $('wc').textContent = `${n} line${n === 1 ? '' : 's'}`;
+}
+lyrics.addEventListener('input', () => { countLines(); updateReady(); });
+lyrics.addEventListener('change', () => schedule());
+$('uppercase').addEventListener('change', () => schedule());
+$('load-txt').addEventListener('click', () => $('txt').click());
+$('txt').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  lyrics.value = await file.text(); countLines(); updateReady(); schedule(true);
+});
+
+/* ================= other controls ================= */
+let seed = 7;
+$('shuffle').addEventListener('click', () => { seed = Math.floor(Math.random() * 100000); schedule(true); });
+$('focus').addEventListener('change', () => {
+  const v = $('focus').value;
+  $('extend-ctl').style.opacity = v === 'head' ? 1 : .4; $('extend-ctl').inert = v !== 'head';
+  schedule();
+});
+for (const id of ['remove_bg', 'face_box', 'caption']) $(id).addEventListener('change', () => schedule());
+for (const id of ['caption-font', 'caption-bold']) $(id).addEventListener('change', () => { syncFont(); if ($('caption').value.trim()) schedule(); });
+for (const r of f.querySelectorAll('input[name=view]')) r.addEventListener('change', showView);
+
+const isReady = () => Boolean(photoFile && lyrics.value.trim());
+function updateReady() { go.disabled = !isReady(); }
+function setStatus(text, err = false, busy = false) {
+  statusEl.className = 'status' + (err ? ' err' : '');
+  statusEl.replaceChildren();
+  if (busy) { const s = document.createElement('span'); s.className = 'spin'; statusEl.append(s); }
+  statusEl.append(text);
+}
+
+/* ================= views ================= */
+let artUrl = null, mockUrl = null;
+const artImg = new Image();
+const currentView = () => f.querySelector('input[name=view]:checked').value;
+function setView(v) { f.querySelector(`input[name=view][value=${v}]`).checked = true; showView(); }
+async function showView() {
+  const view = currentView();
+  art.classList.remove('mockup', 'transparent'); canvas.classList.remove('checker-bg', 'wall');
+  if (view === 'photo') {
+    if (!photoUrl) return;
+    art.src = photoUrl; art.alt = 'Original photo';
+  } else if (view === 'canvas') {
+    if (!artUrl) return;
+    await artImg.decode().catch(() => {});
+    canvas.classList.add('drawing');
+    await new Promise(r => setTimeout(r, 30));  // let the drawing state paint (rAF would stall in background tabs)
+    // JPEG for on-screen display (fast); the "Canvas mockup" download stays PNG
+    const blob = await new Promise(ok => drawCanvasMockup(artImg).toBlob(ok, 'image/jpeg', 0.92));
+    canvas.classList.remove('drawing');
+    if (mockUrl) URL.revokeObjectURL(mockUrl);
+    mockUrl = URL.createObjectURL(blob);
+    art.src = mockUrl; art.alt = 'Lyric portrait as a canvas print' + (scene === 'bedroom' ? ', above a bed' : '');
+    art.classList.add('mockup'); canvas.classList.add('wall');
+  } else {
+    if (!artUrl) return;
+    art.src = artUrl; art.alt = 'Lyric portrait';
+  }
+  art.hidden = false; $('empty').hidden = true;
+}
+
+/* ================= render ================= */
+let ctrl = null, timer = null, hasResult = false;
+function collect(quality = 'preview') {
+  const fd = new FormData();
+  fd.set('image', photoFile);
+  fd.set('lyrics', lyrics.value);
+  fd.set('uppercase', String($('uppercase').checked));
+  fd.set('output', $('output').value || '4k-landscape');
+  fd.set('quality', quality);
+  fd.set('font', $('font').value || 'lucida');
+  fd.set('focus', $('focus').value);
+  fd.set('remove_bg', String($('remove_bg').checked));
+  for (const r of f.querySelectorAll('input[type=range]')) fd.set(r.name, r.value);
+  fd.set('background', bg); fd.set('ink', ink); fd.set('seed', String(seed));
+  if ($('face_box').value.trim()) fd.set('face_box', $('face_box').value.replace(/\s+/g, ''));
+  fd.set('wrap', $('wrap').value); fd.set('depth', radio('depth'));
+  fd.set('caption', $('caption').value.trim());
+  fd.set('caption_font', $('caption-font').value || 'lucida');
+  fd.set('caption_bold', String($('caption-bold').checked));
+  return fd;
+}
+async function errorText(res) {
+  try {
+    const j = await res.json();
+    return Array.isArray(j.detail) ? j.detail.map(d => `${d.loc.at(-1)}: ${d.msg}`).join('; ') : (j.detail || res.statusText);
+  } catch { return res.statusText; }
+}
+function schedule(force = false) {
+  if (!isReady()) return;
+  if (!force && !(hasResult && $('live').checked)) return;
+  clearTimeout(timer); timer = setTimeout(generate, force ? 0 : 400);
+}
+async function generate() {
+  if (!isReady()) return;
+  ctrl?.abort();
+  const mine = ctrl = new AbortController();  // newer requests supersede older ones
+  canvas.classList.add('busy');
+  setStatus('Setting the lyrics…', false, true);
+  const t0 = performance.now();
+  try {
+    const res = await fetch('/api/lyric-art', { method: 'POST', body: collect(), signal: mine.signal });
+    if (!res.ok) throw new Error(await errorText(res));
+    const box = res.headers.get('X-Face-Box');
+    $('detected').textContent = box
+      ? `Detected (${res.headers.get('X-Face-Kind')}): ${JSON.parse(box).join(', ')}. Edit to adjust.`
+      : 'Leave empty to detect the face automatically.';
+    const blob = await res.blob();
+    if (artUrl) URL.revokeObjectURL(artUrl);
+    artUrl = URL.createObjectURL(blob); hasResult = true;
+    artImg.src = artUrl;
+    if (currentView() === 'photo') setView('art');
+    await new Promise(ok => { art.onload = art.onerror = ok; showView(); });
+    for (const id of ['dl-full', 'dl-full-top', 'dl-canvas']) $(id).disabled = false;
+    $('meta').textContent = `Preview ${artImg.naturalWidth || art.naturalWidth} × ${artImg.naturalHeight || art.naturalHeight}px · full resolution renders on download`;
+    setStatus(`Done in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+  } catch (err) {
+    if (err.name === 'AbortError') return;
+    setStatus(err.message, true);
+  } finally {
+    if (ctrl === mine) canvas.classList.remove('busy');
+  }
+}
+function saveBlob(blob, name) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function downloadFull() {
+  const o = OUTPUTS[$('output').value];
+  if (!isReady() || !o) return;
+  const btns = [$('dl-full'), $('dl-full-top')]; btns.forEach(b => b.disabled = true);
+  const size = o.size ? `${o.size[0]} × ${o.size[1]}` : 'full-size';
+  setStatus(`Rendering ${size} PNG…`, false, true);
+  try {
+    const res = await fetch('/api/lyric-art', { method: 'POST', body: collect('full') });
+    if (!res.ok) throw new Error(await errorText(res));
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'lyric-art.png';
+    saveBlob(await res.blob(), name);
+    const cv = res.headers.get('X-Canvas');
+    setStatus(`Saved ${name}` + (cv ? ` · ${cv}` : ''));
+  } catch (err) { setStatus(err.message, true); }
+  finally { btns.forEach(b => b.disabled = false); }
+}
+$('dl-full').addEventListener('click', downloadFull);
+$('dl-full-top').addEventListener('click', downloadFull);
+$('dl-canvas').addEventListener('click', async () => {
+  if (!artUrl) return;
+  await artImg.decode().catch(() => {});
+  drawCanvasMockup(artImg).toBlob(b => saveBlob(b, `lyric-art-canvas-${frame}-${scene}.png`), 'image/png');
+});
+
+f.addEventListener('submit', (e) => { e.preventDefault(); schedule(true); });
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); schedule(true); }
+});
+syncColours(); countLines(); loadLists();
+</script>
+</body>
+</html>

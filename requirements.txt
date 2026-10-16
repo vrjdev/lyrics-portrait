@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+python-multipart
+numpy
+pillow
+scikit-image
+rembg[cpu]
+opencv-python-headless<5   # Haar cascades were dropped from OpenCV 5; don't also install opencv-python (same cv2 module)
