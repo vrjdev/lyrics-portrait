@@ -1,0 +1,7 @@
+Lyrics Portrait
+Copyright 2026 Rajesh Vakkalagadda
+https://github.com/vrjdev/lyrics-portrait
+
+This product includes the YuNet face detection model from the OpenCV Model Zoo
+(https://github.com/opencv/opencv_zoo), MIT License, Copyright (c) 2020 Shiqi Yu.
+See THIRD_PARTY_NOTICES.md.

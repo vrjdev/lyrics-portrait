@@ -59,3 +59,22 @@ white, walnut, birch or gold floater frame; 0.75 or 1.5 in deep; matte or satin;
 plain wall or above a queen bed in a bedroom, to real-world scale. Downloadable as PNG.
 
 `pytest tests` runs the smoke tests.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE): you may use, modify and distribute
+this project, including commercially.
+
+If you redistribute it, original or modified, you must keep the `LICENSE` and
+[`NOTICE`](NOTICE) files, which credit the author and this repository, and mark the
+files you changed.
+
+### How to credit
+
+If you use Lyrics Portrait, in code, in an app or website built on it, or for artwork
+you publish, please credit it like this:
+
+> Made with Lyrics Portrait by Rajesh Vakkalagadda: https://github.com/vrjdev/lyrics-portrait
+
+Third-party components (the bundled YuNet face model) are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
