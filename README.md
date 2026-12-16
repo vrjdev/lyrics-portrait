@@ -26,7 +26,8 @@ Lyrics: *Auld Lang Syne* (public domain). Photo credits in [examples/README.md](
 1. **Region** – YuNet finds the face (Haar cascades as fallback, incl. profiles). The lyrics cover
    the person's silhouette (rembg) from the top of the hair down to the **collar**: where the
    neck's skin gives way to the shirt (or, failing that, where the silhouette widens into the
-   shoulders), with a ragged edge that never dips below it. `extend` reaches further down.
+   shoulders), with a ragged edge that never dips below it. `extend` reaches further down;
+   `extend_top` stacks whole lyric lines above the head.
 2. **Compose** – that region is centred on the output canvas at `fill` of its height.
 3. **Tone** – brightness / contrast / gamma, plus a facial-detail boost (CLAHE + unsharp).
 4. **Layers** – `layers` overlapping layers of continuous lyric lines (one font, one size,
@@ -49,6 +50,7 @@ Lyrics: *Auld Lang Syne* (public domain). Photo credits in [examples/README.md](
 | `fill` | 0.72 | face size |
 | `focus` | `head` | `head` (to the collar), `shoulders`, `face`, `full` |
 | `extend` | 0 | below the collar: 0 = where the shirt starts, 1 = shoulders |
+| `extend_top` | 0 | above the head: 0 = nothing, 1 = a tall stack of lyric lines (the portrait shrinks a little to make room) |
 | `remove_bg` | true | keep only the person |
 | `contrast`, `brightness`, `gamma`, `detail` | 1.2, 0, 1, 0.6 | face tone |
 | `font`, `lines` | `lucida`, 46 | font id from `GET /api/fonts`; text lines across the head |

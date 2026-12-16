@@ -97,6 +97,7 @@ async def lyric_art(
     focus: Annotated[str, Form(pattern="^(head|shoulders|face|full)$",
                                description="head = head & hair down to the collar")] = "head",
     extend: Annotated[float, Form(ge=0, le=1, description="Below the collar: 0 = to where the shirt starts, 1 = shoulders")] = 0.0,
+    extend_top: Annotated[float, Form(ge=0, le=1, description="Above the head: 0 = nothing, 1 = a tall stack of lyric lines")] = 0.0,
     face_box: Annotated[str, Form(description="Override detection: 'x,y,w,h' as fractions")] = "",
     remove_bg: Annotated[bool, Form(description="Remove the photo background (keep only the person)")] = True,
     # face tone
@@ -164,7 +165,7 @@ async def lyric_art(
     scale = 1.0 if quality == "full" else min(1.0, preview_side / full_long)
     opts = Options(
         size=size, max_side=3840, scale=scale, fill=render_fill,
-        focus=focus, extend=extend, face_box=_parse_face_box(face_box) if face_box.strip() else None,
+        focus=focus, extend=extend, extend_top=extend_top, face_box=_parse_face_box(face_box) if face_box.strip() else None,
         remove_bg=remove_bg, contrast=contrast, brightness=brightness, gamma=gamma, detail=detail,
         font=font, lines=lines, uppercase=uppercase,
         layers=layers, trailing=trailing, ghost=ghost, bleed=bleed, spotlight=spotlight,

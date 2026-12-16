@@ -1,7 +1,8 @@
 """Render a photo as a lyric portrait, in the style of hand-made typographic portraits.
 
 1. Region: the person's silhouette (rembg) from the top of the hair down to the
-   collar (where the shirt starts), optionally extended over the shoulders.
+   collar (where the shirt starts), optionally extended over the shoulders, with
+   an optional stack of lyric lines above the head.
 2. Compose: that region is centred on a canvas of the chosen output size.
 3. Tone: brightness / contrast / gamma + a facial-detail boost (local contrast).
 4. Layers: N layers of continuous lyric lines, one font size, are printed over
@@ -49,6 +50,7 @@ class Options:
     # Focus
     focus: str = "head"           # head (to the collar) | shoulders | face | full
     extend: float = 0.0           # below the collar: 0 = to where the shirt starts, 1 = shoulders
+    extend_top: float = 0.0       # above the head: 0 = nothing, 1 = a tall stack of lyric lines
     face_box: tuple[float, float, float, float] | None = None  # manual x,y,w,h as fractions
     remove_bg: bool = True        # keep only the person (rembg); off = rounded head area
 
@@ -142,14 +144,20 @@ def _find_collar(rgb: np.ndarray, subj: np.ndarray, face_px: tuple[float, float,
     sy0, sy1 = int(max(0, fy + 0.55 * fh)), int(min(H, fy + 0.9 * fh))  # cheeks / mouth, below any glasses
     sample = lab[sy0:sy1, sx0:sx1][subj[sy0:sy1, sx0:sx1] > 0.5]
     if len(sample) > 20:
+        sample = sample[sample[:, 0] >= np.median(sample[:, 0])]  # lit skin, not beard / shadow
         ref = np.median(sample, axis=0)
+    # A black-and-white photo has no skin colour to follow: leave it to the silhouette.
+    if len(sample) > 20 and np.hypot(ref[1] - 128, ref[2] - 128) >= 6:
         nx0, nx1 = int(max(0, cx - 1.0 * fw)), int(min(W, cx + 0.6 * fw))  # the neck sits under / behind the jaw
         strip = lab[y0:y1, nx0:nx1]
         # Compare colour (a, b) only and allow a wide lightness range: the neck is
         # usually in the jaw's shadow, much darker than the lit cheek we sampled.
         chroma = np.sqrt((strip[..., 1] - ref[1]) ** 2 + (strip[..., 2] - ref[2]) ** 2)
+        # Same hue too: a red or brown shirt can sit close to skin in a/b but is redder.
+        hue = np.arctan2(strip[..., 2] - 128, strip[..., 1] - 128)
+        dhue = np.abs(np.angle(np.exp(1j * (hue - np.arctan2(ref[2] - 128, ref[1] - 128)))))
         lit = (strip[..., 0] > ref[0] * 0.25) & (strip[..., 0] < min(255.0, ref[0] * 1.35))
-        skin = ((chroma < 12) & lit & (subj[y0:y1, nx0:nx1] > 0.5)).sum(1).astype(np.float32)
+        skin = ((chroma < 12) & (dhue < np.radians(22)) & lit & (subj[y0:y1, nx0:nx1] > 0.5)).sum(1).astype(np.float32)
         skin = np.convolve(skin, np.ones(3) / 3, mode="same")
         top_part = skin[: max(2, int(0.55 * fh))]
         neck_peak, k = top_part.max(), int(top_part.argmax())
@@ -215,6 +223,12 @@ def region_mask(img: Image.Image, face: Face | None, opts: Options) -> np.ndarra
 
 # --------------------------------------------------------------------------- composition
 
+ABOVE_MAX = 0.6  # extend_top=1: the stack above the head is this fraction of the head's height
+
+
+def _above_room(opts: Options) -> float:
+    return ABOVE_MAX * min(max(opts.extend_top, 0.0), 1.0) if opts.focus != "full" else 0.0
+
 Box = tuple[float, float, float, float]
 
 
@@ -240,6 +254,7 @@ def _compose(img: Image.Image, face: Face | None, opts: Options,
         raise NoFaceError("Could not find the person around the detected face; try turning off 'Remove photo background'.")
     x0, x1 = xs.min() / s, (xs.max() + 1) / s
     y0, y1 = ys.min() / s, (ys.max() + 1) / s
+    y0 -= _above_room(opts) * (y1 - y0)  # room for the lines stacked above the head
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
 
     fill = min(max(opts.fill, 0.2), 0.98)
@@ -438,7 +453,7 @@ def render(img: Image.Image, lyrics: str, opts: Options | None = None) -> Result
         # running deep into it, so they never print over the eyes/nose/lips.
         face_cx = (face.x + face.w / 2) * W
         face_side = 1 if face_cx > (bx0 + bx1) / 2 else 0
-        y = by0 + pitch * rng.uniform(0.5, 2.0)
+        y = by0 + max(pitch * rng.uniform(0.5, 2.0), 0.12 * (by1 - by0))  # not at the crown: above the head is extend_top's
         while y < by1 - pitch:
             inside = np.flatnonzero(region[min(H - 1, int(y + pitch / 2))] > 0.5)
             if inside.size:
@@ -454,17 +469,37 @@ def render(img: Image.Image, lyrics: str, opts: Options | None = None) -> Result
                         continue
                     draw.text((x * SUPERSAMPLE, y * SUPERSAMPLE), phrase, font=font, fill=255)
             y += pitch * rng.uniform(1.4, 2.8)
-        # one or two lines centred above the head
-        cx = (bx0 + bx1) / 2
-        for k in range(1 if opts.trailing < 0.3 else 2):
-            phrase = next_phrase()
-            pw = font.getlength(phrase) / SUPERSAMPLE
-            yy = by0 - pitch * (1.6 + 1.3 * k)
-            if yy > margin and pw < W - 2 * margin:
-                draw.text(((cx - pw / 2 + rng.uniform(-1, 1) * pitch) * SUPERSAMPLE, yy * SUPERSAMPLE),
-                          phrase, font=font, fill=255)
         trail_a = np.asarray(trail.resize((W, H), Image.LANCZOS), dtype=np.float32) / 255.0
         ink = 1.0 - (1.0 - ink) * (1.0 - trail_a)
+
+    # --- above the head (only via extend_top): whole lyric lines, narrowing upward ----
+    if opts.extend_top > 0 and face is not None:
+        above = Image.new("L", (W * SUPERSAMPLE, H * SUPERSAMPLE), 0)
+        draw = ImageDraw.Draw(above)
+        margin, step = pitch * 1.5, pitch * 1.45
+        rows = max(1, int(_above_room(opts) * (by1 - by0) / step))
+        cx, head_w = (bx0 + bx1) / 2, bx1 - bx0
+        p_idx = rng.randrange(len(phrases))
+        for k in range(rows):
+            yy = by0 - pitch * 1.6 - step * k
+            if yy < margin:
+                break
+            target = head_w * (0.85 - 0.4 * k / max(rows - 1, 1)) * rng.uniform(0.85, 1.1)
+            line = ""
+            while True:  # whole phrases until the line reaches its width
+                p_idx += 1
+                nxt = phrases[p_idx % len(phrases)]
+                cand = f"{line}  {nxt}" if line else nxt
+                if line and font.getlength(cand) / SUPERSAMPLE > target:
+                    break
+                line = cand
+                if font.getlength(line) / SUPERSAMPLE >= target * 0.8:
+                    break
+            pw = min(font.getlength(line) / SUPERSAMPLE, W - 2 * margin)
+            x = min(max(cx - pw / 2 + rng.uniform(-1, 1) * pitch, margin), W - margin - pw)
+            draw.text((x * SUPERSAMPLE, yy * SUPERSAMPLE), line, font=font, fill=255)
+        above_a = np.asarray(above.resize((W, H), Image.LANCZOS), dtype=np.float32) / 255.0
+        ink = 1.0 - (1.0 - ink) * (1.0 - above_a)
 
     # --- ink bleed --------------------------------------------------------------
     if opts.bleed > 0:

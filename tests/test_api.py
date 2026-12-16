@@ -62,6 +62,14 @@ def test_region_reaches_below_the_collar_when_extended(full_body):
     assert rows.max() < chin + 1.6 * face.h * img.height  # ...but not the whole body
 
 
+def test_extend_above_the_head_stacks_lines_on_top(portrait):
+    def top_quarter_density(**kw):
+        g, (_, y0, _, y1) = ink_bbox(post(portrait, output="insta-portrait", **{**PLAIN, **kw}).content)
+        return float((g[y0:y0 + (y1 - y0) // 4] < 128).mean())
+    # Default: the top of the ink is dense hair. Extended: it is sparse lines of text.
+    assert top_quarter_density(extend_top=1) < top_quarter_density(extend_top=0) * 0.5
+
+
 def test_paper_ink_and_transparent(portrait):
     assert Image.open(io.BytesIO(post(portrait, background="transparent").content)).mode == "RGBA"
     img = Image.open(io.BytesIO(post(portrait, background="#102030", ink="#eeeeee", spotlight=0).content))

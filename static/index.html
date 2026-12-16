@@ -307,6 +307,9 @@
         <div class="ctl" id="extend-ctl"><div class="ctl-h"><label for="extend">Extend below the collar</label><output for="extend"></output></div>
           <input type="range" id="extend" name="extend" min="0" max="1" step="0.05" value="0">
           <div class="hint">0 = whole head &amp; hair down to where the shirt starts, 1 = include shoulders.</div></div>
+        <div class="ctl" id="extend-top-ctl"><div class="ctl-h"><label for="extend_top">Extend above the head</label><output for="extend_top"></output></div>
+          <input type="range" id="extend_top" name="extend_top" min="0" max="1" step="0.05" value="0">
+          <div class="hint">0 = nothing above the hair, 1 = a tall stack of lyric lines above the head.</div></div>
         <details>
           <summary>Manual face box</summary>
           <div>
@@ -834,6 +837,7 @@ $('shuffle').addEventListener('click', () => { seed = Math.floor(Math.random() *
 $('focus').addEventListener('change', () => {
   const v = $('focus').value;
   $('extend-ctl').style.opacity = v === 'head' ? 1 : .4; $('extend-ctl').inert = v !== 'head';
+  $('extend-top-ctl').style.opacity = v !== 'full' ? 1 : .4; $('extend-top-ctl').inert = v === 'full';
   schedule();
 });
 for (const id of ['remove_bg', 'face_box', 'caption']) $(id).addEventListener('change', () => schedule());
