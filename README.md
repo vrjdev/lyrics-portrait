@@ -11,6 +11,16 @@ uvicorn server:app --reload        # UI at http://127.0.0.1:8000/, API docs at /
 First run downloads two models: YuNet face detection (`models/`, 230 KB) and rembg's
 `u2net_human_seg` (`~/.rembg`, 176 MB).
 
+## Examples
+
+| Photo | Lyric portrait |
+|---|---|
+| <img src="examples/photos/sample1.jpg" width="300"> | <img src="examples/sampleOutput/sample1.png" width="420"> |
+| <img src="examples/photos/sample2.jpg" width="300"> | <img src="examples/sampleOutput/sample2.png" width="420"> |
+| <img src="examples/photos/sample3.jpg" width="300"> | <img src="examples/sampleOutput/sample3.png" width="420"> |
+
+Lyrics: *Auld Lang Syne* (public domain). Photo credits in [examples/README.md](examples/README.md).
+
 ## How it works
 
 1. **Region** – YuNet finds the face (Haar cascades as fallback, incl. profiles). The lyrics cover
