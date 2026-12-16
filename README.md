@@ -13,9 +13,12 @@ First run downloads two models: YuNet face detection (`models/`, 230 KB) and rem
 
 ## Examples
 
-<img src="examples/sampleOutput/sample3.png" width="720" alt="Lyric portrait of a bearded man drawn with the lyrics of Auld Lang Syne">
+| Original | Lyric portrait |
+|---|---|
+| <img src="examples/photos/sample1.jpg" width="380" alt="Side profile photo of a bearded man"> | <img src="examples/sampleOutput/sample1.png" width="380" alt="The same profile drawn with the lyrics of Auld Lang Syne"> |
 
-[`sample3.jpg`](examples/photos/sample3.jpg) drawn with the lyrics of *Auld Lang Syne*.
+[`sample1.jpg`](examples/photos/sample1.jpg) drawn with the lyrics of *Auld Lang Syne*.
+Photo from [Magnific](https://www.magnific.com/free-photos-vectors/portrait-side-view) (free licence).
 
 More samples, with their source photos and outputs, are in [`examples/`](examples/):
 [photos](examples/photos/), [outputs](examples/sampleOutput/), and the credits in
