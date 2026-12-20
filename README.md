@@ -3,6 +3,8 @@
 Upload a photo + song lyrics → a portrait drawn entirely with the lyrics: head & hair down to the
 collar, centred on the canvas, layered lyrics in the shadows, whole lines trailing off the edges.
 
+Slight editing through the UI will be required, to make the final output beautiful.
+
 ```bash
 pip install -r requirements.txt
 uvicorn server:app --reload        # UI at http://127.0.0.1:8000/, API docs at /docs
